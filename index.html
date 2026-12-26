@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piyush's Journal</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ui-bg: #121216;
+      --ui-panel: #1c1c22;
+      --ui-border: rgba(255,255,255,0.1);
+      --ui-text: #f4f4f6;
+      --ui-muted: #9a9aa6;
+      --accent: #d4a373;
+      --cover-color: #2b211e;
+      --page-bg: #fdfaf3;
+      --page-text: #2c2825;
+      --page-font: 'Lora', serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1f1f27 0%, #0d0d11 100%);
+      color: var(--ui-text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select { font-family: inherit; outline: none; }
+    .hidden { display: none !important; }
+
+    /* ===== STAGE / BOOK ANIMATION ===== */
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      perspective: 2200px;
+    }
+
+    .book-wrapper {
+      position: relative;
+      width: 360px;
+      height: 520px;
+      transform-style: preserve-3d;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .book-wrapper.opening {
+      transform: translateX(12%) rotateY(-14deg) scale(1.03);
+    }
+
+    .book-cover {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, var(--cover-color), #120e0d);
+      border-radius: 6px 18px 18px 6px;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.65), inset 6px 0 18px rgba(0,0,0,0.5), inset -2px 0 4px rgba(255,255,255,0.08);
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: left center;
+      transition: transform 1.1s cubic-bezier(0.645, 0.045, 0.355, 1), opacity 0.6s ease;
+      backface-visibility: hidden;
+      z-index: 5;
+      border-left: 14px solid rgba(0,0,0,0.35);
+    }
+
+    .book-cover::before {
+      content: "";
+      position: absolute;
+      inset: 14px 14px 14px 20px;
+      border: 1px solid rgba(212, 163, 115, 0.35);
+      border-radius: 4px 12px 12px 4px;
+      pointer-events: none;
+    }
+
+    .book-wrapper.opened .book-cover {
+      transform: rotateY(-165deg);
+      opacity: 0;
+    }
+
+    .cover-badge {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.9;
+    }
+
+    .cover-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 34px;
+      line-height: 1.15;
+      color: #f6e7d4;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+      margin-top: 10px;
+    }
+
+    .cover-subtitle {
+      font-size: 13px;
+      color: rgba(246, 231, 212, 0.65);
+      margin-top: 8px;
+    }
+
+    .auth-box {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e0b386, #c58f59);
+      color: #1a130e;
+      border: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+    .btn-ghost {
+      background: rgba(255,255,255,0.06);
+      color: var(--ui-text);
+      border: 1px solid var(--ui-border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.12); }
+
+    .cover-input {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(212,163,115,0.35);
+      color: #fff;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .cover-input::placeholder { color: rgba(255,255,255,0.45); }
+    .error-msg { font-size: 12px; color: #ff8a8a; min-height: 16px; }
+
+    .book-inside-preview {
+      position: absolute;
+      inset: 0;
+      background: #f5efe2;
+      border-radius: 6px 18px 18px 6px;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #5c5346;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 20px;
+    }
+
+    /* ===== MAIN JOURNAL APP ===== */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100vh;
+      width: 100vw;
+      animation: fadeInApp 0.5s ease;
+    }
+    @keyframes fadeInApp {
+      from { opacity: 0; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .sidebar {
+      background: var(--ui-panel);
+      border-right: 1px solid var(--ui-border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      color: #f6e7d4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sync-status {
+      font-size: 11px;
+      color: var(--ui-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #6ee7b7; }
+    .sync-dot.saving { background: #fbbf24; }
+    .sync-dot.error { background: #f87171; }
+
+    .search-input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .sidebar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .entries-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 4px;
+    }
+
+    .entry-item {
+      padding: 10px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: rgba(255,255,255,0.02);
+      transition: background 0.15s;
+    }
+    .entry-item:hover { background: rgba(255,255,255,0.06); }
+    .entry-item.active {
+      background: rgba(212, 163, 115, 0.16);
+      border-color: rgba(212, 163, 115, 0.45);
+    }
+    .entry-item-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ui-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .entry-item-meta {
+      font-size: 11px;
+      color: var(--ui-muted);
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mood-pill-sm {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.08);
+      color: #e4e4ec;
+    }
+
+    .sidebar-footer {
+      display: flex;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--ui-border);
+    }
+
+    /* ===== EDITOR AREA ===== */
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: #141418;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      background: var(--ui-panel);
+      border-bottom: 1px solid var(--ui-border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .timestamps {
+      font-size: 11.5px;
+      color: var(--ui-muted);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .timestamps strong { color: #d8d8e0; font-weight: 500; }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mood-select {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .mood-select option { background: #1c1c22; color: #f4f4f6; }
+
+    .page-canvas {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .paper {
+      width: 100%;
+      max-width: 820px;
+      min-height: calc(100vh - 130px);
+      background-color: var(--page-bg);
+      color: var(--page-text);
+      border-radius: 10px;
+      padding: 44px 52px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .tex-lined {
+      background-image: linear-gradient(to bottom, transparent 31px, rgba(120,120,120,0.16) 32px);
+      background-size: 100% 32px;
+    }
+    .tex-dots {
+      background-image: radial-gradient(rgba(120,120,120,0.28) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .tex-grid {
+      background-image:
+        linear-gradient(to right, rgba(120,120,120,0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(120,120,120,0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .page-title-input {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-family: var(--page-font);
+      font-size: 30px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      width: 100%;
+      border-bottom: 1px solid rgba(128,128,128,0.22);
+      padding-bottom: 10px;
+    }
+    .page-title-input::placeholder { opacity: 0.45; }
+
+    .page-body-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      resize: none;
+      color: inherit;
+      font-family: var(--page-font);
+      font-size: 18px;
+      line-height: 32px;
+      width: 100%;
+    }
+    .page-body-input::placeholder { opacity: 0.4; }
+
+    /* ===== MODALS ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal {
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 580px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .modal h3 { font-size: 18px; }
+    .field-label { font-size: 12px; color: var(--ui-muted); margin-bottom: 6px; display: block; }
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 8px;
+    }
+    .swatch {
+      height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 3px;
+      font-size: 9px;
+      font-weight: 600;
+      transition: transform 0.12s;
+    }
+    .swatch:hover { transform: scale(1.05); }
+
+    /* ===== CALENDAR ===== */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .cal-dow {
+      font-size: 11px;
+      color: var(--ui-muted);
+      padding-bottom: 6px;
+      font-weight: 600;
+    }
+    .cal-day {
+      aspect-ratio: 1;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.02);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--ui-muted);
+    }
+    .cal-day.empty { border: none; background: transparent; }
+    .cal-day.has-entry {
+      cursor: pointer;
+      color: var(--ui-text);
+      background: rgba(212,163,115,0.12);
+      border-color: rgba(212,163,115,0.4);
+      font-weight: 600;
+    }
+    .cal-day.has-entry:hover { background: rgba(212,163,115,0.24); }
+    .cal-day.today { box-shadow: inset 0 0 0 1px #6ee7b7; }
+    .cal-dots { display: flex; gap: 3px; }
+    .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    @media (max-width: 780px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { height: 240px; border-right: none; border-bottom: 1px solid var(--ui-border); }
+      .paper { padding: 24px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== COVER & AUTH STAGE ===== -->
+  <div id="coverStage" class="stage">
+    <div id="bookWrapper" class="book-wrapper">
+      <div class="book-inside-preview">Opening your pages...</div>
+      <div class="book-cover">
+        <div>
+          <div class="cover-badge">Private • Drive Synced</div>
+          <h1 id="coverTitleDisplay" class="cover-title">Piyush's Journal</h1>
+          <p class="cover-subtitle">Encrypted on your own Google Drive</p>
+        </div>
+
+        <div class="auth-box">
+          <div id="stepGoogle" style="display:flex; flex-direction:column; gap:10px;">
+            <button id="googleSignInBtn" class="btn-primary">Sign in with Google</button>
+            <button id="localDemoBtn" class="btn-ghost" style="font-size:12px;">Use Offline / Local Mode</button>
+          </div>
+
+          <div id="stepPassword" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <div id="signedInEmail" style="font-size:12px; color:rgba(255,255,255,0.75);"></div>
+            <input id="journalPassword" type="password" class="cover-input" placeholder="Enter your journal password..." />
+            <button id="unlockBtn" class="btn-primary">Unlock Journal</button>
+            <button id="switchAccountBtn" class="btn-ghost" style="font-size:12px;">Switch Account</button>
+          </div>
+
+          <div id="authError" class="error-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN JOURNAL APP ===== -->
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand-row">
+        <div id="sidebarBrand" class="brand-name">Piyush's Journal</div>
+        <button id="newPageBtn" class="btn-primary" style="padding:6px 10px; font-size:12px;">+ New</button>
+      </div>
+      <div class="sync-status">
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncText">Synced</span>
+      </div>
+
+      <input id="searchInput" type="text" class="search-input" placeholder="Search pages..." />
+
+      <div class="sidebar-actions">
+        <button id="openCalendarBtn" class="btn-ghost">Calendar View</button>
+        <select id="moodFilter" class="mood-select" style="width:100%;">
+          <option value="">All Moods</option>
+        </select>
+      </div>
+
+      <div id="entriesList" class="entries-list"></div>
+
+      <div class="sidebar-footer">
+        <button id="settingsBtn" class="btn-ghost" style="flex:1;">Customize</button>
+        <button id="lockBtn" class="btn-ghost">Lock</button>
+      </div>
+    </aside>
+
+    <main class="editor-pane">
+      <div class="topbar">
+        <div class="timestamps">
+          <span>First opened: <strong id="tsCreated">—</strong></span>
+          <span>Last modified: <strong id="tsModified">—</strong></span>
+        </div>
+        <div class="toolbar-actions">
+          <select id="pageMoodSelect" class="mood-select" title="Tag mood for this entry"></select>
+          <button id="openThemesBtn" class="btn-ghost">Page Colors</button>
+          <button id="deletePageBtn" class="btn-ghost" style="color:#ff9b9b;">Delete</button>
+        </div>
+      </div>
+
+      <div class="page-canvas">
+        <div id="paperEl" class="paper">
+          <input id="pageTitleInput" class="page-title-input" placeholder="Untitled Page..." />
+          <textarea id="pageBodyInput" class="page-body-input" placeholder="Start writing your thoughts here..."></textarea>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===== CALENDAR VIEW MODAL ===== -->
+  <div id="calendarModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="cal-header">
+        <button id="calPrevBtn" class="btn-ghost">←</button>
+        <h3 id="calMonthLabel">Month Year</h3>
+        <div style="display:flex; gap:6px;">
+          <button id="calNextBtn" class="btn-ghost">→</button>
+          <button class="btn-ghost" onclick="closeModal('calendarModal')">Close</button>
+        </div>
+      </div>
+      <div id="calGrid" class="cal-grid"></div>
+      <div id="calDayEntries" style="display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- ===== PAGE COLOR PICKER MODAL ===== -->
+  <div id="themeModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>Page Background & Texture</h3>
+        <button class="btn-ghost" onclick="closeModal('themeModal')">Done</button>
+      </div>
+
+      <div>
+        <label class="field-label">Preset Paper Colors (24 options)</label>
+        <div id="swatchGrid" class="swatch-grid"></div>
+      </div>
+
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+        <div style="flex:1; min-width:140px;">
+          <label class="field-label">Custom Background Color</label>
+          <input id="customBgColor" type="color" style="width:100%; height:38px; border:none; border-radius:6px; cursor:pointer;" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label class="field-label">Custom Ink / Text Color</label>
+          <input id="customTextColor" type="color" style="width:100%; height:38px; border:none; border-radius:6px; cursor:pointer;" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label class="field-label">Paper Texture</label>
+          <select id="textureSelect" class="search-input">
+            <option value="none">Blank Smooth</option>
+            <option value="tex-lined">Ruled Lines</option>
+            <option value="tex-dots">Dot Grid</option>
+            <option value="tex-grid">Graph Grid</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CUSTOMIZATION MODAL ===== -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>Journal Settings</h3>
+        <button class="btn-ghost" onclick="closeModal('settingsModal')">Done</button>
+      </div>
+
+      <div>
+        <label class="field-label">Journal Cover Name</label>
+        <input id="settingTitle" type="text" class="search-input" />
+      </div>
+
+      <div>
+        <label class="field-label">Cover Color</label>
+        <input id="settingCoverColor" type="color" style="width:100%; height:38px; border:none; border-radius:6px; cursor:pointer;" />
+      </div>
+
+      <div>
+        <label class="field-label">Writing Font</label>
+        <select id="settingFont" class="search-input">
+          <option value="'Lora', serif">Classic Serif (Lora)</option>
+          <option value="'Caveat', cursive">Handwritten (Caveat)</option>
+          <option value="'Inter', sans-serif">Clean Sans (Inter)</option>
+          <option value="'JetBrains Mono', monospace">Typewriter (JetBrains Mono)</option>
+        </select>
+      </div>
+
+      <div style="border-top:1px solid var(--ui-border); padding-top:14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:12px; color:var(--ui-muted);">Force save to Google Drive</span>
+        <button id="manualSyncBtn" class="btn-ghost">Sync Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== CONFIGURATION =====
+    // You can safely reuse your LedgerFlow Google OAuth Client ID here
+    const GOOGLE_CLIENT_ID = "543093966761-8rpetducpbhc20019psd3vo465e9tnke.apps.googleusercontent.com";
+    const DRIVE_FILE_NAME = "personal_journal_v1.enc.json";
+    const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file openid email profile";
+
+    const MOODS = [
+      { id: "", label: "No mood", emoji: "—", color: "#9a9aa6" },
+      { id: "happy", label: "Happy", emoji: "😊", color: "#facc15" },
+      { id: "calm", label: "Calm", emoji: "🌿", color: "#4ade80" },
+      { id: "grateful", label: "Grateful", emoji: "🙏", color: "#fb923c" },
+      { id: "inspired", label: "Inspired", emoji: "✨", color: "#c084fc" },
+      { id: "thoughtful", label: "Thoughtful", emoji: "💭", color: "#60a5fa" },
+      { id: "tired", label: "Tired", emoji: "😴", color: "#94a3b8" },
+      { id: "stressed", label: "Stressed", emoji: "😰", color: "#f87171" },
+      { id: "sad", label: "Sad", emoji: "🌧️", color: "#818cf8" }
+    ];
+
+    const PAPER_PRESETS = [
+      { name: "Ivory", bg: "#fdfaf3", text: "#2c2825" },
+      { name: "Cream", bg: "#f6ecd9", text: "#3b3024" },
+      { name: "Warm Sand", bg: "#efe2cc", text: "#3a2d21" },
+      { name: "Parchment", bg: "#e8d8b9", text: "#2f2419" },
+      { name: "Pure White", bg: "#ffffff", text: "#1e1e22" },
+      { name: "Alabaster", bg: "#f4f4f6", text: "#222228" },
+      { name: "Soft Rose", bg: "#fceef1", text: "#42272f" },
+      { name: "Blush", bg: "#f7dde2", text: "#3f2228" },
+      { name: "Peach", bg: "#fdece2", text: "#422b1e" },
+      { name: "Butter", bg: "#fdf7d6", text: "#3e3716" },
+      { name: "Sage", bg: "#eaf2ea", text: "#243326" },
+      { name: "Mint", bg: "#e5f6f0", text: "#1a352c" },
+      { name: "Eucalyptus", bg: "#dceae4", text: "#1c2d27" },
+      { name: "Sky", bg: "#e8f3fc", text: "#1d3144" },
+      { name: "Powder", bg: "#e2eaf6", text: "#1e2c40" },
+      { name: "Lavender", bg: "#f1ecfa", text: "#2f2544" },
+      { name: "Lilac", bg: "#e9dff4", text: "#2d213d" },
+      { name: "Slate", bg: "#dfe4ea", text: "#1f2730" },
+      { name: "Charcoal", bg: "#222328", text: "#e6e6eb" },
+      { name: "Obsidian", bg: "#141518", text: "#d9dce3" },
+      { name: "Midnight", bg: "#161d2e", text: "#dce6f7" },
+      { name: "Forest", bg: "#182620", text: "#d7ebe1" },
+      { name: "Espresso", bg: "#261d18", text: "#f0dfd1" },
+      { name: "Burgundy", bg: "#2c171e", text: "#f4dce3" }
+    ];
+
+    // ===== STATE =====
+    let accessToken = null;
+    let userEmail = "";
+    let driveFileId = null;
+    let isLocalMode = false;
+    let journalPassword = "";
+    let saveTimer = null;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+
+    let journalData = {
+      settings: { title: "Piyush's Journal", coverColor: "#2b211e", font: "'Lora', serif" },
+      entries: []
+    };
+    let activeEntryId = null;
+
+    // ===== INIT MOOD DROPDOWNS =====
+    (function initMoods() {
+      const pageSel = document.getElementById("pageMoodSelect");
+      const filterSel = document.getElementById("moodFilter");
+      MOODS.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.id ? `${m.emoji} ${m.label}` : "Tag Mood...";
+        pageSel.appendChild(opt);
+        if (m.id) {
+          const fopt = document.createElement("option");
+          fopt.value = m.id;
+          fopt.textContent = `${m.emoji} ${m.label}`;
+          filterSel.appendChild(fopt);
+        }
+      });
+    })();
+
+    // ===== CRYPTO =====
+    async function deriveKey(password, saltBytes) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: saltBytes, iterations: 120000, hash: "SHA-256" },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptPayload(obj, password) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj)));
+      const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+      return JSON.stringify({ v: 1, salt: b64(salt), iv: b64(iv), data: b64(cipher) });
+    }
+
+    async function decryptPayload(payloadStr, password) {
+      const parsed = JSON.parse(payloadStr);
+      const fromB64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+      const key = await deriveKey(password, fromB64(parsed.salt));
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(parsed.iv) }, key, fromB64(parsed.data));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    // ===== GOOGLE DRIVE SYNC =====
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById("syncDot");
+      dot.className = "sync-dot" + (state === "saving" ? " saving" : state === "error" ? " error" : "");
+      document.getElementById("syncText").textContent = text;
+    }
+
+    async function findOrReadDriveFile() {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!res.ok) throw new Error("Drive search failed");
+      const json = await res.json();
+      if (!json.files || json.files.length === 0) return null;
+      driveFileId = json.files[0].id;
+      const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!fileRes.ok) throw new Error("Drive read failed");
+      return await fileRes.text();
+    }
+
+    async function saveToDrive() {
+      setSyncStatus("saving", "Saving...");
+      try {
+        const encrypted = await encryptPayload(journalData, journalPassword);
+        if (isLocalMode) {
+          localStorage.setItem(DRIVE_FILE_NAME, encrypted);
+          setSyncStatus("ok", "Saved locally");
+          return;
+        }
+        const metadata = { name: DRIVE_FILE_NAME, mimeType: "application/json" };
+        const boundary = "journal_boundary_12345";
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${encrypted}\r\n--${boundary}--`;
+
+        const url = driveFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+
+        const res = await fetch(url, {
+          method: driveFileId ? "PATCH" : "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": `multipart/related; boundary=${boundary}`
+          },
+          body
+        });
+        if (!res.ok) throw new Error("Drive upload failed");
+        const saved = await res.json();
+        driveFileId = saved.id;
+        setSyncStatus("ok", "Synced to Drive");
+      } catch (e) {
+        console.error(e);
+        setSyncStatus("error", "Sync error");
+      }
+    }
+
+    function scheduleSave() {
+      setSyncStatus("saving", "Unsaved changes...");
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveToDrive, 900);
+    }
+
+    // ===== AUTH FLOW =====
+    document.getElementById("googleSignInBtn").onclick = () => {
+      if (GOOGLE_CLIENT_ID === "YOUR_GOOGLE_CLIENT_ID_HERE") {
+        document.getElementById("authError").textContent = "Add your Google Client ID in index.html first, or use Offline Mode.";
+        return;
+      }
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        callback: async (resp) => {
+          if (resp.error) {
+            document.getElementById("authError").textContent = "Sign-in cancelled or failed.";
+            return;
+          }
+          accessToken = resp.access_token;
+          isLocalMode = false;
+          try {
+            const info = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: `Bearer ${accessToken}` }
+            }).then(r => r.json());
+            userEmail = info.email || "Google Account";
+          } catch { userEmail = "Google Account"; }
+          showPasswordStep();
+        }
+      });
+      tokenClient.requestAccessToken();
+    };
+
+    document.getElementById("localDemoBtn").onclick = () => {
+      isLocalMode = true;
+      userEmail = "Local Browser Storage";
+      showPasswordStep();
+    };
+
+    function showPasswordStep() {
+      document.getElementById("authError").textContent = "";
+      document.getElementById("stepGoogle").classList.add("hidden");
+      document.getElementById("stepPassword").classList.remove("hidden");
+      document.getElementById("signedInEmail").textContent = `Signed in as ${userEmail}`;
+      document.getElementById("journalPassword").focus();
+    }
+
+    document.getElementById("switchAccountBtn").onclick = () => {
+      accessToken = null;
+      document.getElementById("stepPassword").classList.add("hidden");
+      document.getElementById("stepGoogle").classList.remove("hidden");
+      document.getElementById("journalPassword").value = "";
+    };
+
+    document.getElementById("unlockBtn").onclick = async () => {
+      const pw = document.getElementById("journalPassword").value.trim();
+      if (pw.length < 4) {
+        document.getElementById("authError").textContent = "Enter a password (at least 4 characters).";
+        return;
+      }
+      document.getElementById("authError").textContent = "Unlocking...";
+      journalPassword = pw;
+
+      try {
+        const existingEncrypted = isLocalMode
+          ? localStorage.getItem(DRIVE_FILE_NAME)
+          : await findOrReadDriveFile();
+
+        if (existingEncrypted) {
+          journalData = await decryptPayload(existingEncrypted, journalPassword);
+        } else {
+          createNewEntry(true);
+          await saveToDrive();
+        }
+        playOpenAnimation();
+      } catch (e) {
+        document.getElementById("authError").textContent = "Wrong password or unreadable file.";
+      }
+    };
+
+    document.getElementById("journalPassword").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("unlockBtn").click();
+    });
+
+    function playOpenAnimation() {
+      applyBrandSettings();
+      const wrapper = document.getElementById("bookWrapper");
+      wrapper.classList.add("opening");
+      setTimeout(() => wrapper.classList.add("opened"), 250);
+      setTimeout(() => {
+        document.getElementById("coverStage").classList.add("hidden");
+        document.getElementById("appShell").classList.remove("hidden");
+        if (!activeEntryId && journalData.entries.length > 0) activeEntryId = journalData.entries[0].id;
+        renderEntries();
+        renderActiveEntry();
+      }, 1050);
+    }
+
+    // ===== JOURNAL CRUD =====
+    function formatTs(iso) {
+      if (!iso) return "—";
+      return new Date(iso).toLocaleString(undefined, {
+        day: "2-digit", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      });
+    }
+
+    function getMoodObj(id) {
+      return MOODS.find(m => m.id === (id || "")) || MOODS[0];
+    }
+
+    function createNewEntry(silent = false) {
+      const now = new Date().toISOString();
+      const entry = {
+        id: "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        title: "",
+        body: "",
+        mood: "",
+        bg: "#fdfaf3",
+        text: "#2c2825",
+        texture: "none",
+        createdAt: now,
+        modifiedAt: now
+      };
+      journalData.entries.unshift(entry);
+      activeEntryId = entry.id;
+      if (!silent) {
+        renderEntries();
+        renderActiveEntry();
+        scheduleSave();
+      }
+    }
+
+    function getActiveEntry() {
+      return journalData.entries.find(e => e.id === activeEntryId);
+    }
+
+    function renderEntries() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const moodF = document.getElementById("moodFilter").value;
+      const list = document.getElementById("entriesList");
+      list.innerHTML = "";
+
+      const filtered = journalData.entries.filter(e => {
+        const matchesText = (e.title || "").toLowerCase().includes(q) || (e.body || "").toLowerCase().includes(q);
+        const matchesMood = !moodF || e.mood === moodF;
+        return matchesText && matchesMood;
+      });
+
+      filtered.forEach(entry => {
+        const m = getMoodObj(entry.mood);
+        const div = document.createElement("div");
+        div.className = "entry-item" + (entry.id === activeEntryId ? " active" : "");
+        div.innerHTML = `
+          <div class="entry-item-title">${escapeHtml(entry.title || "Untitled Page")}</div>
+          <div class="entry-item-meta">
+            <span>${new Date(entry.createdAt).toLocaleDateString()}</span>
+            <span style="display:flex;align-items:center;gap:5px;">
+              ${m.id ? `<span class="mood-pill-sm">${m.emoji} ${m.label}</span>` : ""}
+              <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${entry.bg};border:1px solid rgba(255,255,255,0.3);"></span>
+            </span>
+          </div>
+        `;
+        div.onclick = () => {
+          activeEntryId = entry.id;
+          renderEntries();
+          renderActiveEntry();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function renderActiveEntry() {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      document.getElementById("pageTitleInput").value = entry.title;
+      document.getElementById("pageBodyInput").value = entry.body;
+      document.getElementById("pageMoodSelect").value = entry.mood || "";
+      document.getElementById("tsCreated").textContent = formatTs(entry.createdAt);
+      document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
+
+      const paper = document.getElementById("paperEl");
+      document.documentElement.style.setProperty("--page-bg", entry.bg);
+      document.documentElement.style.setProperty("--page-text", entry.text);
+      paper.className = "paper" + (entry.texture && entry.texture !== "none" ? " " + entry.texture : "");
+
+      document.getElementById("customBgColor").value = entry.bg;
+      document.getElementById("customTextColor").value = entry.text;
+      document.getElementById("textureSelect").value = entry.texture || "none";
+    }
+
+    function handleEdit() {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.title = document.getElementById("pageTitleInput").value;
+      entry.body = document.getElementById("pageBodyInput").value;
+      entry.modifiedAt = new Date().toISOString();
+      document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
+      renderEntries();
+      scheduleSave();
+    }
+
+    document.getElementById("pageTitleInput").addEventListener("input", handleEdit);
+    document.getElementById("pageBodyInput").addEventListener("input", handleEdit);
+    document.getElementById("pageMoodSelect").addEventListener("change", (e) => {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.mood = e.target.value;
+      entry.modifiedAt = new Date().toISOString();
+      document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
+      renderEntries();
+      scheduleSave();
+    });
+    document.getElementById("searchInput").addEventListener("input", renderEntries);
+    document.getElementById("moodFilter").addEventListener("change", renderEntries);
+    document.getElementById("newPageBtn").onclick = () => createNewEntry(false);
+
+    document.getElementById("deletePageBtn").onclick = () => {
+      if (journalData.entries.length <= 1) {
+        alert("Keep at least one page in your journal.");
+        return;
+      }
+      if (!confirm("Delete this page permanently?")) return;
+      journalData.entries = journalData.entries.filter(e => e.id !== activeEntryId);
+      activeEntryId = journalData.entries[0].id;
+      renderEntries();
+      renderActiveEntry();
+      scheduleSave();
+    };
+
+    document.getElementById("lockBtn").onclick = () => location.reload();
+
+    // ===== CALENDAR VIEW =====
+    function dateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("calGrid");
+      const label = document.getElementById("calMonthLabel");
+      const dayEntriesEl = document.getElementById("calDayEntries");
+      grid.innerHTML = "";
+      dayEntriesEl.innerHTML = "";
+
+      const first = new Date(calYear, calMonth, 1);
+      label.textContent = first.toLocaleString(undefined, { month: "long", year: "numeric" });
+
+      ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(d => {
+        const el = document.createElement("div");
+        el.className = "cal-dow";
+        el.textContent = d;
+        grid.appendChild(el);
+      });
+
+      const byDay = {};
+      journalData.entries.forEach(e => {
+        const k = dateKey(new Date(e.createdAt));
+        if (!byDay[k]) byDay[k] = [];
+        byDay[k].push(e);
+      });
+
+      for (let i = 0; i < first.getDay(); i++) {
+        const empty = document.createElement("div");
+        empty.className = "cal-day empty";
+        grid.appendChild(empty);
+      }
+
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayKey = dateKey(new Date());
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cur = new Date(calYear, calMonth, d);
+        const k = dateKey(cur);
+        const list = byDay[k] || [];
+        const cell = document.createElement("div");
+        cell.className = "cal-day" + (list.length ? " has-entry" : "") + (k === todayKey ? " today" : "");
+        const dots = list.slice(0, 3).map(e => `<span class="cal-dot" style="background:${getMoodObj(e.mood).color};"></span>`).join("");
+        cell.innerHTML = `<span>${d}</span>${dots ? `<div class="cal-dots">${dots}</div>` : ""}`;
+
+        if (list.length) {
+          cell.onclick = () => {
+            dayEntriesEl.innerHTML = `<div class="field-label" style="margin-top:6px;">Entries on ${cur.toDateString()}</div>`;
+            list.forEach(e => {
+              const m = getMoodObj(e.mood);
+              const btn = document.createElement("button");
+              btn.className = "entry-item";
+              btn.style.cssText = "width:100%;text-align:left;";
+              btn.innerHTML = `
+                <div class="entry-item-title">${escapeHtml(e.title || "Untitled Page")}</div>
+                <div class="entry-item-meta">
+                  <span>${new Date(e.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span>${m.id ? `${m.emoji} ${m.label}` : ""}</span>
+                </div>
+              `;
+              btn.onclick = () => {
+                activeEntryId = e.id;
+                renderEntries();
+                renderActiveEntry();
+                closeModal("calendarModal");
+              };
+              dayEntriesEl.appendChild(btn);
+            });
+          };
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    document.getElementById("openCalendarBtn").onclick = () => {
+      renderCalendar();
+      document.getElementById("calendarModal").classList.remove("hidden");
+    };
+    document.getElementById("calPrevBtn").onclick = () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderCalendar();
+    };
+    document.getElementById("calNextBtn").onclick = () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    };
+
+    // ===== THEMES & SETTINGS =====
+    function buildSwatches() {
+      const grid = document.getElementById("swatchGrid");
+      grid.innerHTML = "";
+      PAPER_PRESETS.forEach(p => {
+        const btn = document.createElement("button");
+        btn.className = "swatch";
+        btn.style.background = p.bg;
+        btn.style.color = p.text;
+        btn.textContent = p.name;
+        btn.onclick = () => {
+          const entry = getActiveEntry();
+          if (!entry) return;
+          entry.bg = p.bg;
+          entry.text = p.text;
+          renderActiveEntry();
+          renderEntries();
+          scheduleSave();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    document.getElementById("customBgColor").addEventListener("input", (e) => {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.bg = e.target.value;
+      renderActiveEntry();
+      renderEntries();
+      scheduleSave();
+    });
+    document.getElementById("customTextColor").addEventListener("input", (e) => {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.text = e.target.value;
+      renderActiveEntry();
+      renderEntries();
+      scheduleSave();
+    });
+    document.getElementById("textureSelect").addEventListener("change", (e) => {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.texture = e.target.value;
+      renderActiveEntry();
+      scheduleSave();
+    });
+
+    function applyBrandSettings() {
+      const s = journalData.settings;
+      document.title = s.title;
+      document.getElementById("coverTitleDisplay").textContent = s.title;
+      document.getElementById("sidebarBrand").textContent = s.title;
+      document.documentElement.style.setProperty("--cover-color", s.coverColor);
+      document.documentElement.style.setProperty("--page-font", s.font);
+    }
+
+    document.getElementById("openThemesBtn").onclick = () => {
+      buildSwatches();
+      document.getElementById("themeModal").classList.remove("hidden");
+    };
+    document.getElementById("settingsBtn").onclick = () => {
+      document.getElementById("settingTitle").value = journalData.settings.title;
+      document.getElementById("settingCoverColor").value = journalData.settings.coverColor;
+      document.getElementById("settingFont").value = journalData.settings.font;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    };
+
+    document.getElementById("settingTitle").addEventListener("input", (e) => {
+      journalData.settings.title = e.target.value || "My Journal";
+      applyBrandSettings();
+      scheduleSave();
+    });
+    document.getElementById("settingCoverColor").addEventListener("input", (e) => {
+      journalData.settings.coverColor = e.target.value;
+      applyBrandSettings();
+      scheduleSave();
+    });
+    document.getElementById("settingFont").addEventListener("change", (e) => {
+      journalData.settings.font = e.target.value;
+      applyBrandSettings();
+      scheduleSave();
+    });
+    document.getElementById("manualSyncBtn").onclick = saveToDrive;
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+  </script>
+</body>
+</html>
