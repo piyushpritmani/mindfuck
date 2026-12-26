@@ -3,12 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Piyush's Journal</title>
+  <title>Neurotic About Neuroplasticity</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <style>
+    .password-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-row .cover-input {
+      width: 100%;
+      padding-right: 64px;
+    }
+    .toggle-pw-btn {
+      position: absolute;
+      right: 8px;
+      background: rgba(255,255,255,0.12);
+      color: #f6e7d4;
+      border: 1px solid rgba(212,163,115,0.35);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .toggle-pw-btn:hover { background: rgba(255,255,255,0.2); }
     :root {
       --ui-bg: #121216;
       --ui-panel: #1c1c22;
@@ -508,7 +529,7 @@
       <div class="book-cover">
         <div>
           <div class="cover-badge">Private • Drive Synced</div>
-          <h1 id="coverTitleDisplay" class="cover-title">Piyush's Journal</h1>
+          <h1 id="coverTitleDisplay" class="cover-title">Piyushhii's Journal</h1>
           <p class="cover-subtitle">Encrypted on your own Google Drive</p>
         </div>
 
@@ -520,7 +541,10 @@
 
           <div id="stepPassword" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
             <div id="signedInEmail" style="font-size:12px; color:rgba(255,255,255,0.75);"></div>
-            <input id="journalPassword" type="password" class="cover-input" placeholder="Enter your journal password..." />
+            <div class="password-row">
+              <input id="journalPassword" type="password" class="cover-input" placeholder="Enter your journal password..." />
+              <button id="togglePasswordBtn" type="button" class="toggle-pw-btn" aria-pressed="false">Show</button>
+            </div>
             <button id="unlockBtn" class="btn-primary">Unlock Journal</button>
             <button id="switchAccountBtn" class="btn-ghost" style="font-size:12px;">Switch Account</button>
           </div>
@@ -535,7 +559,7 @@
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="brand-row">
-        <div id="sidebarBrand" class="brand-name">Piyush's Journal</div>
+        <div id="sidebarBrand" class="brand-name">Piyushhii's Journal</div>
         <button id="newPageBtn" class="btn-primary" style="padding:6px 10px; font-size:12px;">+ New</button>
       </div>
       <div class="sync-status">
@@ -568,6 +592,13 @@
         </div>
         <div class="toolbar-actions">
           <select id="pageMoodSelect" class="mood-select" title="Tag mood for this entry"></select>
+          <select id="pageFontSelect" class="mood-select" title="Font for this page">
+            <option value="">Default Font</option>
+            <option value="'Lora', serif">Classic Serif (Lora)</option>
+            <option value="'Caveat', cursive">Handwritten (Caveat)</option>
+            <option value="'Inter', sans-serif">Clean Sans (Inter)</option>
+            <option value="'JetBrains Mono', monospace">Typewriter (JetBrains Mono)</option>
+          </select>
           <button id="openThemesBtn" class="btn-ghost">Page Colors</button>
           <button id="deletePageBtn" class="btn-ghost" style="color:#ff9b9b;">Delete</button>
         </div>
@@ -643,7 +674,7 @@
 
       <div id="coverPreviewCard" style="border-radius:12px; padding:18px 20px; border:1px solid rgba(212,163,115,0.35); background:linear-gradient(145deg, var(--cover-color), #120e0d); color:#f6e7d4;">
         <div style="font-size:10px; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent);">Cover Preview</div>
-        <div id="previewCoverTitle" style="font-family:'Playfair Display',serif; font-size:24px; margin-top:4px;">Piyush's Journal</div>
+        <div id="previewCoverTitle" style="font-family:'Playfair Display',serif; font-size:24px; margin-top:4px;">Piyushhii's Journal</div>
         <div id="previewFontSample" style="font-family:var(--page-font); font-size:15px; opacity:0.85; margin-top:6px;">Sample writing font preview</div>
       </div>
 
@@ -675,6 +706,14 @@
   </div>
   
   <script>
+    const pwInput = document.getElementById("journalPassword");
+    const togglePwBtn = document.getElementById("togglePasswordBtn");
+    togglePwBtn.addEventListener("click", () => {
+      const isHidden = pwInput.type === "password";
+      pwInput.type = isHidden ? "text" : "password";
+      togglePwBtn.textContent = isHidden ? "Hide" : "Show";
+      togglePwBtn.setAttribute("aria-pressed", String(isHidden));
+    });
     // ===== CONFIGURATION =====
     // You can safely reuse your LedgerFlow Google OAuth Client ID here
     const GOOGLE_CLIENT_ID = "543093966761-8rpetducpbhc20019psd3vo465e9tnke.apps.googleusercontent.com";
@@ -690,7 +729,9 @@
       { id: "thoughtful", label: "Thoughtful", emoji: "💭", color: "#60a5fa" },
       { id: "tired", label: "Tired", emoji: "😴", color: "#94a3b8" },
       { id: "stressed", label: "Stressed", emoji: "😰", color: "#f87171" },
-      { id: "sad", label: "Sad", emoji: "🌧️", color: "#818cf8" }
+      { id: "sad", label: "Sad", emoji: "🌧️", color: "#818cf8" },
+      { id: "Angry", label: "Angry", emoji: "😡", color: "#818cf8" },
+      { id: "Horny", label: "Angry", emoji: "🫦", color: "#818cf8" }
     ];
 
     const PAPER_PRESETS = [
@@ -731,7 +772,7 @@
     let calMonth = new Date().getMonth();
 
     let journalData = {
-      settings: { title: "Piyush's Journal", coverColor: "#2b211e", font: "'Lora', serif" },
+      settings: { title: "Piyushhii's Journal", coverColor: "#2b211e", font: "'Lora', serif" },
       entries: []
     };
     let activeEntryId = null;
@@ -964,6 +1005,7 @@
         title: "",
         body: "",
         mood: "",
+        font: "",
         bg: "#fdfaf3",
         text: "#2c2825",
         texture: "none",
@@ -978,7 +1020,6 @@
         scheduleSave();
       }
     }
-
     function getActiveEntry() {
       return journalData.entries.find(e => e.id === activeEntryId);
     }
@@ -1027,6 +1068,12 @@
       document.getElementById("tsCreated").textContent = formatTs(entry.createdAt);
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
 
+      const effectiveFont = entry.font || journalData.settings.font;
+      document.getElementById("pageFontSelect").value = entry.font || "";
+      document.documentElement.style.setProperty("--page-font", effectiveFont);
+      document.getElementById("pageTitleInput").style.fontFamily = effectiveFont;
+      document.getElementById("pageBodyInput").style.fontFamily = effectiveFont;
+
       const paper = document.getElementById("paperEl");
       document.documentElement.style.setProperty("--page-bg", entry.bg);
       document.documentElement.style.setProperty("--page-text", entry.text);
@@ -1036,7 +1083,6 @@
       document.getElementById("customTextColor").value = entry.text;
       document.getElementById("textureSelect").value = entry.texture || "none";
     }
-
     function handleEdit() {
       const entry = getActiveEntry();
       if (!entry) return;
@@ -1057,6 +1103,15 @@
       entry.modifiedAt = new Date().toISOString();
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
       renderEntries();
+      scheduleSave();
+    });
+    document.getElementById("pageFontSelect").addEventListener("change", (e) => {
+      const entry = getActiveEntry();
+      if (!entry) return;
+      entry.font = e.target.value;
+      entry.modifiedAt = new Date().toISOString();
+      document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
+      renderActiveEntry();
       scheduleSave();
     });
     document.getElementById("searchInput").addEventListener("input", renderEntries);
@@ -1224,7 +1279,7 @@
         journalData = { settings: {}, entries: [] };
       }
       journalData.settings = {
-        title: "Piyush's Journal",
+        title: "Piyushhii's Journal",
         coverColor: "#2b211e",
         font: "'Lora', serif",
         ...(journalData.settings || {})
@@ -1237,13 +1292,12 @@
       document.title = s.title;
       document.getElementById("coverTitleDisplay").textContent = s.title;
       document.getElementById("sidebarBrand").textContent = s.title;
-      document.getElementById("previewCoverTitle").textContent = s.title;
+      const previewTitle = document.getElementById("previewCoverTitle");
+      if (previewTitle) previewTitle.textContent = s.title;
       document.documentElement.style.setProperty("--cover-color", s.coverColor);
       document.documentElement.style.setProperty("--page-font", s.font);
-      document.getElementById("pageTitleInput").style.fontFamily = s.font;
-      document.getElementById("pageBodyInput").style.fontFamily = s.font;
+      renderActiveEntry();
     }
-
     document.getElementById("openThemesBtn").onclick = () => {
       buildSwatches();
       document.getElementById("themeModal").classList.remove("hidden");
