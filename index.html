@@ -333,7 +333,11 @@
       cursor: pointer;
     }
     .mood-select option { background: #1c1c22; color: #f4f4f6; }
-
+    .search-input option,
+    select option {
+      background: #1c1c22;
+      color: #f4f4f6;
+    }
     .page-canvas {
       flex: 1;
       overflow-y: auto;
@@ -637,6 +641,12 @@
         <button class="btn-ghost" onclick="closeModal('settingsModal')">Done</button>
       </div>
 
+      <div id="coverPreviewCard" style="border-radius:12px; padding:18px 20px; border:1px solid rgba(212,163,115,0.35); background:linear-gradient(145deg, var(--cover-color), #120e0d); color:#f6e7d4;">
+        <div style="font-size:10px; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent);">Cover Preview</div>
+        <div id="previewCoverTitle" style="font-family:'Playfair Display',serif; font-size:24px; margin-top:4px;">Piyush's Journal</div>
+        <div id="previewFontSample" style="font-family:var(--page-font); font-size:15px; opacity:0.85; margin-top:6px;">Sample writing font preview</div>
+      </div>
+
       <div>
         <label class="field-label">Journal Cover Name</label>
         <input id="settingTitle" type="text" class="search-input" />
@@ -644,7 +654,7 @@
 
       <div>
         <label class="field-label">Cover Color</label>
-        <input id="settingCoverColor" type="color" style="width:100%; height:38px; border:none; border-radius:6px; cursor:pointer;" />
+        <input id="settingCoverColor" type="color" style="width:100%; height:42px; border:1px solid var(--ui-border); background:#141418; border-radius:8px; cursor:pointer;" />
       </div>
 
       <div>
@@ -663,7 +673,7 @@
       </div>
     </div>
   </div>
-
+  
   <script>
     // ===== CONFIGURATION =====
     // You can safely reuse your LedgerFlow Google OAuth Client ID here
@@ -1209,13 +1219,29 @@
       scheduleSave();
     });
 
+    function ensureSettings() {
+      if (!journalData || typeof journalData !== "object") {
+        journalData = { settings: {}, entries: [] };
+      }
+      journalData.settings = {
+        title: "Piyush's Journal",
+        coverColor: "#2b211e",
+        font: "'Lora', serif",
+        ...(journalData.settings || {})
+      };
+    }
+
     function applyBrandSettings() {
+      ensureSettings();
       const s = journalData.settings;
       document.title = s.title;
       document.getElementById("coverTitleDisplay").textContent = s.title;
       document.getElementById("sidebarBrand").textContent = s.title;
+      document.getElementById("previewCoverTitle").textContent = s.title;
       document.documentElement.style.setProperty("--cover-color", s.coverColor);
       document.documentElement.style.setProperty("--page-font", s.font);
+      document.getElementById("pageTitleInput").style.fontFamily = s.font;
+      document.getElementById("pageBodyInput").style.fontFamily = s.font;
     }
 
     document.getElementById("openThemesBtn").onclick = () => {
@@ -1223,12 +1249,13 @@
       document.getElementById("themeModal").classList.remove("hidden");
     };
     document.getElementById("settingsBtn").onclick = () => {
+      ensureSettings();
       document.getElementById("settingTitle").value = journalData.settings.title;
       document.getElementById("settingCoverColor").value = journalData.settings.coverColor;
       document.getElementById("settingFont").value = journalData.settings.font;
+      applyBrandSettings();
       document.getElementById("settingsModal").classList.remove("hidden");
     };
-
     document.getElementById("settingTitle").addEventListener("input", (e) => {
       journalData.settings.title = e.target.value || "My Journal";
       applyBrandSettings();
