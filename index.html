@@ -574,6 +574,7 @@
               <button id="togglePasswordBtn" type="button" class="toggle-pw-btn" aria-pressed="false">Show</button>
             </div>
             <button id="unlockBtn" class="btn-primary">Unlock Journal</button>
+            <button id="forgotPwBtn" type="button" class="btn-ghost" style="font-size:12px;">Forgot Password? Use Recovery Key</button>
             <button id="switchAccountBtn" class="btn-ghost" style="font-size:12px;">Switch Account</button>
           </div>
 
@@ -725,6 +726,17 @@
           <option value="'JetBrains Mono', monospace">Typewriter (JetBrains Mono)</option>
         </select>
       </div>
+      <div style="border-top:1px solid var(--ui-border); padding-top:14px; display:flex; flex-direction:column; gap:10px;">
+        <label class="field-label" style="margin:0;">Security</label>
+        <input id="curPwInput" type="password" class="search-input" placeholder="Current password" />
+        <input id="newPwInput" type="password" class="search-input" placeholder="New password (min 4 chars)" />
+        <input id="confirmNewPwInput" type="password" class="search-input" placeholder="Confirm new password" />
+        <div id="changePwMsg" style="font-size:12px; min-height:14px;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="changePwBtn" type="button" class="btn-primary" style="flex:1;">Change Password</button>
+          <button id="viewRecoveryBtn" type="button" class="btn-ghost" style="flex:1;">View Recovery Key</button>
+        </div>
+      </div>
 
       <div style="border-top:1px solid var(--ui-border); padding-top:14px; display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:12px; color:var(--ui-muted);">Force save to Google Drive</span>
@@ -733,6 +745,33 @@
     </div>
   </div>
   
+  <!-- ===== RECOVERY KEY MODAL ===== -->
+  <div id="recoveryModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="recoveryModalTitle">Forgot Password</h3>
+      <p id="recoveryModalDesc" style="font-size:13px; color:var(--ui-muted); line-height:1.5;">
+        Enter your saved Recovery Key to unlock your journal and set a new password.
+      </p>
+
+      <div id="recoveryDisplayBox" class="hidden" style="background:rgba(212,163,115,0.12); border:1px solid rgba(212,163,115,0.45); border-radius:10px; padding:14px; text-align:center;">
+        <div style="font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:0.15em;">Your Recovery Key</div>
+        <div id="recoveryKeyText" style="font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; color:#f6e7d4; margin:10px 0; user-select:all;"></div>
+        <button id="copyRecoveryKeyBtn" type="button" class="btn-ghost">Copy Recovery Key</button>
+      </div>
+
+      <div id="recoveryInputBox" style="display:flex; flex-direction:column; gap:10px;">
+        <input id="recoveryKeyInput" type="text" class="search-input" placeholder="e.g. ABCD-EFGH-JKLM-NPQR" />
+        <input id="recoveryNewPassword" type="password" class="search-input" placeholder="New password (min 4 chars)" />
+        <input id="recoveryConfirmPassword" type="password" class="search-input" placeholder="Confirm new password" />
+        <div id="recoveryError" class="error-msg"></div>
+        <button id="recoverUnlockBtn" type="button" class="btn-primary">Recover &amp; Set New Password</button>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="closeRecoveryBtn" type="button" class="btn-ghost" onclick="closeModal('recoveryModal')">Close</button>
+      </div>
+    </div>
+  </div>
   <script>
     const pwInput = document.getElementById("journalPassword");
     const togglePwBtn = document.getElementById("togglePasswordBtn");
@@ -795,6 +834,7 @@
     let driveFileId = null;
     let isLocalMode = false;
     let journalPassword = "";
+    let recoveryKey = "";
     let saveTimer = null;
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
@@ -836,24 +876,57 @@
       );
     }
 
-    async function encryptPayload(obj, password) {
+    function generateRecoveryKey() {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const chars = Array.from(bytes, b => alphabet[b % alphabet.length]).join("");
+      return chars.match(/.{1,4}/g).join("-");
+    }
+
+    function b64Encode(buf) {
+      return btoa(String.fromCharCode(...new Uint8Array(buf)));
+    }
+
+    function b64Decode(s) {
+      return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    }
+
+    async function wrapWithSecret(rawText, secret) {
       const enc = new TextEncoder();
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const key = await deriveKey(password, salt);
-      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj)));
-      const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-      return JSON.stringify({ v: 1, salt: b64(salt), iv: b64(iv), data: b64(cipher) });
+      const key = await deriveKey(secret, salt);
+      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(rawText));
+      return { salt: b64Encode(salt), iv: b64Encode(iv), data: b64Encode(cipher) };
+    }
+
+    async function unwrapWithSecret(wrapped, secret) {
+      const key = await deriveKey(secret, b64Decode(wrapped.salt));
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64Decode(wrapped.iv) }, key, b64Decode(wrapped.data));
+      return new TextDecoder().decode(plain);
+    }
+
+    async function encryptPayload(obj, password) {
+      if (!recoveryKey) recoveryKey = generateRecoveryKey();
+      const jsonStr = JSON.stringify(obj);
+      const pwWrap = await wrapWithSecret(jsonStr, password);
+      const recWrap = await wrapWithSecret(jsonStr, recoveryKey);
+      return JSON.stringify({ v: 2, salt: pwWrap.salt, iv: pwWrap.iv, data: pwWrap.data, recovery: recWrap });
     }
 
     async function decryptPayload(payloadStr, password) {
       const parsed = JSON.parse(payloadStr);
-      const fromB64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-      const key = await deriveKey(password, fromB64(parsed.salt));
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(parsed.iv) }, key, fromB64(parsed.data));
-      return JSON.parse(new TextDecoder().decode(plain));
+      const plain = await unwrapWithSecret(parsed, password);
+      return JSON.parse(plain);
     }
 
+    async function decryptWithRecoveryKey(payloadStr, recKey) {
+      const parsed = JSON.parse(payloadStr);
+      if (!parsed.recovery) throw new Error("No recovery key saved on this file yet.");
+      const normalized = recKey.trim().toUpperCase();
+      const plain = await unwrapWithSecret(parsed.recovery, normalized);
+      return JSON.parse(plain);
+    }
     // ===== GOOGLE DRIVE SYNC =====
     function setSyncStatus(state, text) {
       const dot = document.getElementById("syncDot");
@@ -1354,7 +1427,101 @@
       scheduleSave();
     });
     document.getElementById("manualSyncBtn").onclick = saveToDrive;
+    
 
+    function showRecoveryKeyModal(title, desc) {
+      document.getElementById("recoveryModalTitle").textContent = title;
+      document.getElementById("recoveryModalDesc").textContent = desc;
+      document.getElementById("recoveryKeyText").textContent = recoveryKey;
+      document.getElementById("recoveryDisplayBox").classList.remove("hidden");
+      document.getElementById("recoveryInputBox").classList.add("hidden");
+      document.getElementById("recoveryModal").classList.remove("hidden");
+    }
+
+    document.getElementById("copyRecoveryKeyBtn").onclick = () => {
+      navigator.clipboard.writeText(recoveryKey);
+      document.getElementById("copyRecoveryKeyBtn").textContent = "Copied!";
+      setTimeout(() => { document.getElementById("copyRecoveryKeyBtn").textContent = "Copy Recovery Key"; }, 1800);
+    };
+
+    document.getElementById("viewRecoveryBtn").onclick = async () => {
+      if (!recoveryKey) {
+        recoveryKey = generateRecoveryKey();
+        await saveToDrive();
+      }
+      showRecoveryKeyModal(
+        "Your Recovery Key",
+        "Save this key somewhere safe (like a password manager or note). It lets you unlock your journal if you ever forget your password."
+      );
+    };
+
+    document.getElementById("changePwBtn").onclick = async () => {
+      const cur = document.getElementById("curPwInput").value.trim();
+      const npw = document.getElementById("newPwInput").value.trim();
+      const cpw = document.getElementById("confirmNewPwInput").value.trim();
+      const msg = document.getElementById("changePwMsg");
+
+      if (cur !== journalPassword) {
+        msg.style.color = "#ff8a8a";
+        msg.textContent = "Current password is incorrect.";
+        return;
+      }
+      if (npw.length < 4) {
+        msg.style.color = "#ff8a8a";
+        msg.textContent = "New password must be at least 4 characters.";
+        return;
+      }
+      if (npw !== cpw) {
+        msg.style.color = "#ff8a8a";
+        msg.textContent = "New passwords do not match.";
+        return;
+      }
+
+      journalPassword = npw;
+      await saveToDrive();
+      document.getElementById("curPwInput").value = "";
+      document.getElementById("newPwInput").value = "";
+      document.getElementById("confirmNewPwInput").value = "";
+      msg.style.color = "#6ee7b7";
+      msg.textContent = "Password updated and re-encrypted.";
+    };
+
+    document.getElementById("forgotPwBtn").onclick = () => {
+      document.getElementById("recoveryModalTitle").textContent = "Forgot Password";
+      document.getElementById("recoveryModalDesc").textContent = "Enter your saved Recovery Key to unlock your journal and set a new password.";
+      document.getElementById("recoveryDisplayBox").classList.add("hidden");
+      document.getElementById("recoveryInputBox").classList.remove("hidden");
+      document.getElementById("recoveryError").textContent = "";
+      document.getElementById("recoveryModal").classList.remove("hidden");
+    };
+
+    document.getElementById("recoverUnlockBtn").onclick = async () => {
+      const rk = document.getElementById("recoveryKeyInput").value.trim().toUpperCase();
+      const npw = document.getElementById("recoveryNewPassword").value.trim();
+      const cpw = document.getElementById("recoveryConfirmPassword").value.trim();
+      const err = document.getElementById("recoveryError");
+
+      if (!rk) { err.textContent = "Enter your recovery key."; return; }
+      if (npw.length < 4) { err.textContent = "New password must be at least 4 characters."; return; }
+      if (npw !== cpw) { err.textContent = "New passwords do not match."; return; }
+
+      err.textContent = "Verifying...";
+      try {
+        const existingEncrypted = isLocalMode
+          ? localStorage.getItem(DRIVE_FILE_NAME)
+          : await findOrReadDriveFile();
+        if (!existingEncrypted) { err.textContent = "No saved journal found yet."; return; }
+
+        journalData = await decryptWithRecoveryKey(existingEncrypted, rk);
+        recoveryKey = rk;
+        journalPassword = npw;
+        await saveToDrive();
+        closeModal("recoveryModal");
+        playOpenAnimation();
+      } catch (e) {
+        err.textContent = "Invalid recovery key or no recovery key saved yet.";
+      }
+    };
     function closeModal(id) {
       document.getElementById(id).classList.add("hidden");
     }
@@ -1362,6 +1529,7 @@
     function escapeHtml(s) {
       return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
+    
   </script>
 </body>
 </html>
