@@ -9,6 +9,39 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <style>
+    .fmt-btn {
+      background: rgba(255,255,255,0.06);
+      color: var(--ui-text);
+      border: 1px solid var(--ui-border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      min-width: 32px;
+    }
+    .fmt-btn:hover { background: rgba(255,255,255,0.14); }
+    .fmt-btn.active {
+      background: rgba(212,163,115,0.25);
+      border-color: var(--accent);
+      color: #f6e7d4;
+    }
+    .page-body-editor {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-family: var(--page-font);
+      font-size: 18px;
+      line-height: 32px;
+      width: 100%;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .page-body-editor:empty::before {
+      content: attr(data-placeholder);
+      opacity: 0.4;
+      pointer-events: none;
+    }
     .password-row {
       position: relative;
       display: flex;
@@ -628,6 +661,9 @@
             <option value="'Inter', sans-serif">Clean Sans (Inter)</option>
             <option value="'JetBrains Mono', monospace">Typewriter (JetBrains Mono)</option>
           </select>
+          <button id="fmtBoldBtn" type="button" class="fmt-btn" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button id="fmtItalicBtn" type="button" class="fmt-btn" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button id="fmtUnderlineBtn" type="button" class="fmt-btn" title="Underline (Ctrl+U)"><u>U</u></button>
           <button id="openThemesBtn" class="btn-ghost">Page Colors</button>
           <button id="deletePageBtn" class="btn-ghost" style="color:#ff9b9b;">Delete</button>
         </div>
@@ -636,7 +672,7 @@
       <div class="page-canvas">
         <div id="paperEl" class="paper">
           <input id="pageTitleInput" class="page-title-input" placeholder="Untitled Page..." />
-          <textarea id="pageBodyInput" class="page-body-input" placeholder="Start writing your thoughts here..."></textarea>
+          <div id="pageBodyInput" class="page-body-editor" contenteditable="true" data-placeholder="Start writing your thoughts here..."></div>
         </div>
       </div>
     </main>
@@ -1085,6 +1121,39 @@
         renderActiveEntry();
       }, 1050);
     }
+    .fmt-btn {
+      background: rgba(255,255,255,0.06);
+      color: var(--ui-text);
+      border: 1px solid var(--ui-border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      min-width: 32px;
+    }
+    .fmt-btn:hover { background: rgba(255,255,255,0.14); }
+    .fmt-btn.active {
+      background: rgba(212,163,115,0.25);
+      border-color: var(--accent);
+      color: #f6e7d4;
+    }
+    .page-body-editor {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-family: var(--page-font);
+      font-size: 18px;
+      line-height: 32px;
+      width: 100%;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .page-body-editor:empty::before {
+      content: attr(data-placeholder);
+      opacity: 0.4;
+      pointer-events: none;
+    }
 
     // ===== JOURNAL CRUD =====
     function formatTs(iso) {
@@ -1132,7 +1201,7 @@
       list.innerHTML = "";
 
       const filtered = journalData.entries.filter(e => {
-        const matchesText = (e.title || "").toLowerCase().includes(q) || (e.body || "").toLowerCase().includes(q);
+        const matchesText = (e.title || "").toLowerCase().includes(q) || plainTextFromHtml(e.body).toLowerCase().includes(q);
         const matchesMood = !moodF || e.mood === moodF;
         return matchesText && matchesMood;
       });
@@ -1164,7 +1233,8 @@
       const entry = getActiveEntry();
       if (!entry) return;
       document.getElementById("pageTitleInput").value = entry.title;
-      document.getElementById("pageBodyInput").value = entry.body;
+      const bodyEl = document.getElementById("pageBodyInput");
+      bodyEl.innerHTML = entryBodyToHtml(entry);
       document.getElementById("pageMoodSelect").value = entry.mood || "";
       document.getElementById("tsCreated").textContent = formatTs(entry.createdAt);
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
@@ -1188,7 +1258,7 @@
       const entry = getActiveEntry();
       if (!entry) return;
       entry.title = document.getElementById("pageTitleInput").value;
-      entry.body = document.getElementById("pageBodyInput").value;
+      entry.body = document.getElementById("pageBodyInput").innerHTML;
       entry.modifiedAt = new Date().toISOString();
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
       renderEntries();
@@ -1233,6 +1303,37 @@
     };
 
     document.getElementById("lockBtn").onclick = () => location.reload();
+
+    const bodyEditor = document.getElementById("pageBodyInput");
+
+    function applyFormat(cmd) {
+      bodyEditor.focus();
+      document.execCommand(cmd, false, null);
+      updateFormatStates();
+      handleEdit();
+    }
+
+    function updateFormatStates() {
+      document.getElementById("fmtBoldBtn").classList.toggle("active", document.queryCommandState("bold"));
+      document.getElementById("fmtItalicBtn").classList.toggle("active", document.queryCommandState("italic"));
+      document.getElementById("fmtUnderlineBtn").classList.toggle("active", document.queryCommandState("underline"));
+    }
+
+    ["fmtBoldBtn", "fmtItalicBtn", "fmtUnderlineBtn"].forEach((id, idx) => {
+      const cmd = ["bold", "italic", "underline"][idx];
+      const btn = document.getElementById(id);
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        applyFormat(cmd);
+      });
+    });
+
+    bodyEditor.addEventListener("input", () => {
+      handleEdit();
+      updateFormatStates();
+    });
+    bodyEditor.addEventListener("keyup", updateFormatStates);
+    bodyEditor.addEventListener("mouseup", updateFormatStates);
 
     // ===== CALENDAR VIEW =====
     function dateKey(dateObj) {
@@ -1386,7 +1487,7 @@
         ...(journalData.settings || {})
       };
     }
-
+    
     function applyBrandSettings() {
       ensureSettings();
       const s = journalData.settings;
@@ -1397,6 +1498,8 @@
       if (previewTitle) previewTitle.textContent = s.title;
       document.documentElement.style.setProperty("--cover-color", s.coverColor);
       document.documentElement.style.setProperty("--page-font", s.font);
+      document.getElementById("pageTitleInput").style.fontFamily = s.font;
+      document.getElementById("pageBodyInput").style.fontFamily = s.font;
       renderActiveEntry();
     }
     document.getElementById("openThemesBtn").onclick = () => {
