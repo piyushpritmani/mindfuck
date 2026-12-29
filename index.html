@@ -1121,40 +1121,7 @@
         renderActiveEntry();
       }, 1050);
     }
-    .fmt-btn {
-      background: rgba(255,255,255,0.06);
-      color: var(--ui-text);
-      border: 1px solid var(--ui-border);
-      border-radius: 7px;
-      padding: 6px 10px;
-      font-size: 13px;
-      cursor: pointer;
-      min-width: 32px;
-    }
-    .fmt-btn:hover { background: rgba(255,255,255,0.14); }
-    .fmt-btn.active {
-      background: rgba(212,163,115,0.25);
-      border-color: var(--accent);
-      color: #f6e7d4;
-    }
-    .page-body-editor {
-      flex: 1;
-      background: transparent;
-      border: none;
-      color: inherit;
-      font-family: var(--page-font);
-      font-size: 18px;
-      line-height: 32px;
-      width: 100%;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    .page-body-editor:empty::before {
-      content: attr(data-placeholder);
-      opacity: 0.4;
-      pointer-events: none;
-    }
-
+    
     // ===== JOURNAL CRUD =====
     function formatTs(iso) {
       if (!iso) return "—";
