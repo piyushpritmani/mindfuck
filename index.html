@@ -1213,6 +1213,17 @@
         list.appendChild(div);
       });
     }
+    function plainTextFromHtml(html) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html || "";
+      return tmp.textContent || tmp.innerText || "";
+    }
+
+    function entryBodyToHtml(entry) {
+      if (!entry || !entry.body) return "";
+      if (/<[a-z][\s\S]*>/i.test(entry.body)) return entry.body;
+      return escapeHtml(entry.body).replace(/\n/g, "<br>");
+    }
 
     function renderActiveEntry() {
       const entry = getActiveEntry();
