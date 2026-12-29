@@ -1080,30 +1080,48 @@
 
     document.getElementById("unlockBtn").onclick = async () => {
       const pw = document.getElementById("journalPassword").value.trim();
+      const errEl = document.getElementById("authError");
       if (pw.length < 4) {
-        document.getElementById("authError").textContent = "Enter a password (at least 4 characters).";
+        errEl.textContent = "Enter a password (at least 4 characters).";
         return;
       }
-      document.getElementById("authError").textContent = "Unlocking...";
+      errEl.textContent = "Unlocking...";
       journalPassword = pw;
 
+      let existingEncrypted = null;
       try {
-        const existingEncrypted = isLocalMode
+        existingEncrypted = isLocalMode
           ? localStorage.getItem(DRIVE_FILE_NAME)
           : await findOrReadDriveFile();
+      } catch (e) {
+        errEl.textContent = "Could not read file: " + e.message;
+        return;
+      }
 
-        if (existingEncrypted) {
+      if (existingEncrypted) {
+        try {
           journalData = await decryptPayload(existingEncrypted, journalPassword);
-        } else {
-          createNewEntry(true);
-          await saveToDrive();
+        } catch (e) {
+          errEl.textContent = "Wrong password or unreadable file.";
+          return;
         }
+      } else {
+        createNewEntry(true);
+        try {
+          await saveToDrive();
+        } catch (e) {
+          errEl.textContent = "Could not create file: " + e.message;
+          return;
+        }
+      }
+
+      try {
         playOpenAnimation();
       } catch (e) {
-        document.getElementById("authError").textContent = "Wrong password or unreadable file.";
+        errEl.textContent = "UI error after unlock: " + e.message;
+        console.error(e);
       }
     };
-
     document.getElementById("journalPassword").addEventListener("keydown", (e) => {
       if (e.key === "Enter") document.getElementById("unlockBtn").click();
     });
@@ -1199,39 +1217,73 @@
     function renderActiveEntry() {
       const entry = getActiveEntry();
       if (!entry) return;
-      document.getElementById("pageTitleInput").value = entry.title;
+
+      const titleEl = document.getElementById("pageTitleInput");
       const bodyEl = document.getElementById("pageBodyInput");
-      bodyEl.innerHTML = entryBodyToHtml(entry);
-      document.getElementById("pageMoodSelect").value = entry.mood || "";
+
+      if (titleEl) titleEl.value = entry.title || "";
+      if (bodyEl) {
+        if (bodyEl.tagName === "TEXTAREA") {
+          bodyEl.value = entry.body || "";
+        } else {
+          bodyEl.innerHTML = entryBodyToHtml(entry);
+        }
+      }
+
+      const moodSel = document.getElementById("pageMoodSelect");
+      if (moodSel) moodSel.value = entry.mood || "";
+
       document.getElementById("tsCreated").textContent = formatTs(entry.createdAt);
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
 
-      const effectiveFont = entry.font || journalData.settings.font;
-      document.getElementById("pageFontSelect").value = entry.font || "";
+      const fallbackFont = (journalData.settings && journalData.settings.font) || "'Lora', serif";
+      const effectiveFont = entry.font || fallbackFont;
+
+      const fontSel = document.getElementById("pageFontSelect");
+      if (fontSel) fontSel.value = entry.font || "";
+
       document.documentElement.style.setProperty("--page-font", effectiveFont);
-      document.getElementById("pageTitleInput").style.fontFamily = effectiveFont;
-      document.getElementById("pageBodyInput").style.fontFamily = effectiveFont;
+      if (titleEl) titleEl.style.fontFamily = effectiveFont;
+      if (bodyEl) bodyEl.style.fontFamily = effectiveFont;
 
       const paper = document.getElementById("paperEl");
-      document.documentElement.style.setProperty("--page-bg", entry.bg);
-      document.documentElement.style.setProperty("--page-text", entry.text);
-      paper.className = "paper" + (entry.texture && entry.texture !== "none" ? " " + entry.texture : "");
+      document.documentElement.style.setProperty("--page-bg", entry.bg || "#fdfaf3");
+      document.documentElement.style.setProperty("--page-text", entry.text || "#2c2825");
+      if (paper) {
+        paper.className = "paper" + (entry.texture && entry.texture !== "none" ? " " + entry.texture : "");
+      }
 
-      document.getElementById("customBgColor").value = entry.bg;
-      document.getElementById("customTextColor").value = entry.text;
-      document.getElementById("textureSelect").value = entry.texture || "none";
+      const customBg = document.getElementById("customBgColor");
+      const customText = document.getElementById("customTextColor");
+      const texSel = document.getElementById("textureSelect");
+      if (customBg) customBg.value = entry.bg || "#fdfaf3";
+      if (customText) customText.value = entry.text || "#2c2825";
+      if (texSel) texSel.value = entry.texture || "none";
     }
+
     function handleEdit() {
       const entry = getActiveEntry();
       if (!entry) return;
-      entry.title = document.getElementById("pageTitleInput").value;
-      entry.body = document.getElementById("pageBodyInput").innerHTML;
+      const titleEl = document.getElementById("pageTitleInput");
+      const bodyEl = document.getElementById("pageBodyInput");
+
+      if (titleEl) entry.title = titleEl.value;
+      if (bodyEl) {
+        entry.body = bodyEl.tagName === "TEXTAREA" ? bodyEl.value : bodyEl.innerHTML;
+      }
       entry.modifiedAt = new Date().toISOString();
       document.getElementById("tsModified").textContent = formatTs(entry.modifiedAt);
       renderEntries();
       scheduleSave();
     }
 
+    document.getElementById("settingsBtn").onclick = () => {
+      ensureSettings();
+      document.getElementById("settingTitle").value = journalData.settings.title;
+      document.getElementById("settingCoverColor").value = journalData.settings.coverColor;
+      document.getElementById("settingFont").value = journalData.settings.font;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    };
     document.getElementById("pageTitleInput").addEventListener("input", handleEdit);
     document.getElementById("pageBodyInput").addEventListener("input", handleEdit);
     document.getElementById("pageMoodSelect").addEventListener("change", (e) => {
